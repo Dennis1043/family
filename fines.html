@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fines - Family Chama</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet">
+  <!-- Firebase core -->
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-messaging-compat.js"></script>
+<script src="firebase-messaging.js" type="module"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Roboto', sans-serif;
+      background-color: #f5f5f5;
+    }
+    header {
+      background-color: #2c3e50;
+      color: white;
+      padding: 1rem;
+      text-align: center;
+    }
+    .container {
+      padding: 1rem;
+    }
+    .fine-card {
+      background-color: white;
+      padding: 1rem;
+      margin-bottom: 1rem;
+      border-radius: 8px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .fine-card h4 {
+      margin: 0 0 0.5rem 0;
+      color: #c0392b;
+    }
+    .fine-card p {
+      margin: 0.2rem 0;
+      font-size: 0.95rem;
+      color: #333;
+    }
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      background-color: white;
+      display: flex;
+      justify-content: space-around;
+      border-top: 1px solid #ddd;
+      padding: 0.5rem 0;
+    }
+    .bottom-nav a {
+      text-decoration: none;
+      color: #555;
+      text-align: center;
+      font-size: 0.8rem;
+    }
+    .bottom-nav i {
+      display: block;
+      font-size: 1.5rem;
+      margin-bottom: 2px;
+    }
+    #notification {
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #27ae60;
+      color: white;
+      padding: 0.5rem 1rem;
+      border-radius: 5px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Fines</h2>
+  </header>
+
+  <div class="container" id="fineList">
+    <p>Loading fines...</p>
+  </div>
+
+  <div id="notification">New fine added!</div>
+
+  <nav class="bottom-nav">
+    <a href="dashboard.html"><i class="material-icons">home</i>Dashboard</a>
+    <a href="contribution.html"><i class="material-icons">savings</i>Contribute</a>
+    <a href="loan-request.html"><i class="material-icons">request_quote</i>Loans</a>
+    <a href="fines.html"><i class="material-icons">gavel</i>Fines</a>
+    <a href="view-balance.html"><i class="material-icons">account_balance_wallet</i>Balance</a>
+  </nav>
+
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyCzRh_5_IhtpduiRh9hKiHKMyI7QzVML1g",
+  authDomain: "chama-96d8d.firebaseapp.com",
+  projectId: "chama-96d8d",
+  storageBucket: "chama-96d8d.firebasestorage.app",
+  messagingSenderId: "849028550491",
+  appId: "1:849028550491:web:8bfbd1d13bb62f6f13d47e"
+};
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+      
+
+    const fineList = document.getElementById('fineList');
+    const notification = document.getElementById('notification');
+
+    function showNotification(msg) {
+      notification.textContent = msg;
+      notification.style.display = 'block';
+      setTimeout(() => {
+        notification.style.display = 'none';
+      }, 3000);
+    }
+
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        const userId = user.uid;
+
+        db.collection('fines')
+          .where('userId', '==', userId)
+          .orderBy('timestamp', 'desc')
+          .onSnapshot(snapshot => {
+            fineList.innerHTML = '';
+            if (snapshot.empty) {
+              fineList.innerHTML = '<p>No fines yet 🎉</p>';
+              return;
+            }
+
+            snapshot.docChanges().forEach(change => {
+              const fine = change.doc.data();
+              const fineItem = document.createElement('div');
+              fineItem.className = 'fine-card';
+              fineItem.innerHTML = `
+                <h4>Fine: KES ${fine.amount}</h4>
+                <p>Reason: ${fine.reason}</p>
+                <p>Deadline: ${fine.deadline}</p>
+                <p>Date Issued: ${new Date(fine.timestamp.toDate()).toLocaleString()}</p>
+              `;
+              fineList.appendChild(fineItem);
+
+              if (change.type === "added") {
+                showNotification("New fine added!");
+              }
+            });
+          }, error => {
+            fineList.innerHTML = `<p>Error loading fines: ${error.message}</p>`;
+          });
+      } else {
+        window.location.href = 'index.html';
+      }
+    });
+    document.getElementById("enableNotificationsBtn").addEventListener("click", async () => {
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      const token = await messaging.getToken({ vapidKey: "YOUR_VAPID_KEY" });
+      console.log("FCM Token:", token);
+      // Send this token to your backend to send notifications
+    } else {
+      alert("Notifications blocked.");
+    }
+  } catch (err) {
+    console.error("Error getting token", err);
+  }
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/firebase-messaging-sw.js')
+    .then((registration) => {
+      console.log('Service Worker registered:', registration);
+      messaging.useServiceWorker(registration);
+    })
+    .catch(err => console.error('Service Worker error:', err));
+}
+
+  </script>
+</body>
+</html>

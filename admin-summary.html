@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Admin Dashboard - Family Chama</title>
+
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet" />
+
+<style>
+  body {
+    margin: 0;
+    font-family: 'Roboto', sans-serif;
+    background: #f5f5f5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: #b80000;
+    color: white;
+    padding: 16px;
+    font-size: 1.3rem;
+    text-align: center;
+  }
+  nav.tabs {
+    display: flex;
+    background: white;
+    border-bottom: 1px solid #ddd;
+  }
+  nav.tabs button {
+    flex: 1;
+    padding: 12px 0;
+    font-weight: 700;
+    border: none;
+    background: none;
+    font-size: 1rem;
+    cursor: pointer;
+    color: #555;
+    border-bottom: 3px solid transparent;
+    transition: border-color 0.3s, color 0.3s;
+  }
+  nav.tabs button.active {
+    color: #b80000;
+    border-bottom-color: #b80000;
+  }
+  main {
+    flex-grow: 1;
+    padding: 16px;
+    overflow-y: auto;
+  }
+  ul {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+  li.card {
+    background: white;
+    border-radius: 8px;
+    padding: 16px;
+    margin-bottom: 12px;
+    box-shadow: 0 2px 5px rgb(0 0 0 / 0.1);
+  }
+  .label {
+    font-weight: 700;
+    color: #b80000;
+  }
+  .status {
+    font-weight: 700;
+    margin-top: 6px;
+    text-transform: capitalize;
+  }
+  .status.pending { color: orange; }
+  .status.approved { color: green; }
+  .status.rejected { color: red; }
+  .totals {
+    font-weight: 700;
+    margin-bottom: 16px;
+    color: #b80000;
+  }
+  .toast {
+    position: fixed;
+    bottom: 100px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,0.7);
+    color: white;
+    padding: 12px 16px;
+    border-radius: 6px;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+    z-index: 100;
+  }
+  .toast.visible {
+    opacity: 1;
+    pointer-events: auto;
+  }
+</style>
+
+</head>
+<body>
+
+<header>Admin summary</header>
+
+<nav class="tabs">
+  <button id="tabMembers" class="active">Members</button>
+  <button id="tabLoans">Loans</button>
+  <button id="tabFines">Fines</button>
+</nav>
+
+<main>
+  <section id="membersSection">
+    <div class="totals" id="totalMembers">Loading members...</div>
+    <ul id="membersList"></ul>
+  </section>
+
+  <section id="loansSection" style="display:none;">
+    <div class="totals" id="totalLoans">Loading loans...</div>
+    <ul id="loansList"></ul>
+  </section>
+
+  <section id="finesSection" style="display:none;">
+    <div class="totals" id="totalFines">Loading fines...</div>
+    <ul id="finesList"></ul>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<a href="dashboard.html"><span class="material-icons"></span>Home</a>
+
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCzRh_5_IhtpduiRh9hKiHKMyI7QzVML1g",
+    authDomain: "chama-96d8d.firebaseapp.com",
+    projectId: "chama-96d8d",
+    storageBucket: "chama-96d8d.firebasestorage.app",
+    messagingSenderId: "849028550491",
+    appId: "1:849028550491:web:8bfbd1d13bb62f6f13d47e"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const auth = firebase.auth();
+  const db = firebase.firestore();
+
+  const toast = document.getElementById('toast');
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('visible');
+    setTimeout(() => toast.classList.remove('visible'), 3000);
+  }
+
+  // Tab elements
+  const tabMembers = document.getElementById('tabMembers');
+  const tabLoans = document.getElementById('tabLoans');
+  const tabFines = document.getElementById('tabFines');
+
+  // Sections
+  const membersSection = document.getElementById('membersSection');
+  const loansSection = document.getElementById('loansSection');
+  const finesSection = document.getElementById('finesSection');
+
+  // Lists
+  const membersList = document.getElementById('membersList');
+  const loansList = document.getElementById('loansList');
+  const finesList = document.getElementById('finesList');
+
+  // Totals
+  const totalMembers = document.getElementById('totalMembers');
+  const totalLoans = document.getElementById('totalLoans');
+  const totalFines = document.getElementById('totalFines');
+
+  // Show the given tab and hide others
+  function showTab(tab) {
+    tabMembers.classList.remove('active');
+    tabLoans.classList.remove('active');
+    tabFines.classList.remove('active');
+
+    membersSection.style.display = 'none';
+    loansSection.style.display = 'none';
+    finesSection.style.display = 'none';
+
+    if (tab === 'members') {
+      tabMembers.classList.add('active');
+      membersSection.style.display = 'block';
+      loadMembers();
+    } else if (tab === 'loans') {
+      tabLoans.classList.add('active');
+      loansSection.style.display = 'block';
+      loadLoans();
+    } else if (tab === 'fines') {
+      tabFines.classList.add('active');
+      finesSection.style.display = 'block';
+      loadFines();
+    }
+  }
+
+  tabMembers.addEventListener('click', () => showTab('members'));
+  tabLoans.addEventListener('click', () => showTab('loans'));
+  tabFines.addEventListener('click', () => showTab('fines'));
+
+  auth.onAuthStateChanged(user => {
+    if (!user) {
+      window.location.href = 'index.html'; // Redirect if not logged in
+      return;
+    }
+    // Load members tab by default on login
+    showTab('members');
+  });
+
+  async function loadMembers() {
+    membersList.innerHTML = 'Loading...';
+    totalMembers.textContent = '';
+    try {
+      // Load all users
+      const usersSnap = await db.collection('users').get();
+      const users = {};
+      usersSnap.forEach(doc => {
+        users[doc.id] = { id: doc.id, ...doc.data(), totalContribution: 0, totalLoan: 0, totalFines: 0 };
+      });
+
+      // Load all contributions and sum by userId
+      const contributionsSnap = await db.collection('contributions').get();
+      contributionsSnap.forEach(doc => {
+        const c = doc.data();
+        if (users[c.userId]) {
+          users[c.userId].totalContribution += parseFloat(c.amount || 0);
+        }
+      });
+
+      // Load all loans and sum by userId
+      const loansSnap = await db.collection('loan_requests').get();
+      loansSnap.forEach(doc => {
+        const loan = doc.data();
+        if (users[loan.userId]) {
+          users[loan.userId].totalLoan += parseFloat(loan.amount || 0);
+        }
+      });
+
+      // Load all fines and sum by userId
+      const finesSnap = await db.collection('fines').get();
+      finesSnap.forEach(doc => {
+        const fine = doc.data();
+        if (users[fine.userId]) {
+          users[fine.userId].totalFines += parseFloat(fine.amount || 0);
+        }
+      });
+
+      // Render list
+      membersList.innerHTML = '';
+      Object.values(users).forEach(u => {
+        const li = document.createElement('li');
+        li.className = 'card';
+        li.innerHTML = `
+          <div><span class="label">Name:</span> ${u.name || 'N/A'}</div>
+          <div><span class="label">Email:</span> ${u.email || 'N/A'}</div>
+          <div><span class="label">Phone:</span> ${u.phone || 'N/A'}</div>
+          <div><span class="label">Total Contributions:</span> KES ${u.totalContribution.toLocaleString()}</div>
+          <div><span class="label">Total Loans:</span> KES ${u.totalLoan.toLocaleString()}</div>
+          <div><span class="label">Total Fines:</span> KES ${u.totalFines.toLocaleString()}</div>
+        `;
+        membersList.appendChild(li);
+      });
+
+      totalMembers.textContent = `Total Members: ${Object.keys(users).length}`;
+
+    } catch (error) {
+      membersList.innerHTML = 'Error loading members';
+      console.error(error);
+      showToast('Failed to load members');
+    }
+  }
+
+  async function loadLoans() {
+    loansList.innerHTML = 'Loading...';
+    totalLoans.textContent = '';
+    try {
+      const loansSnap = await db.collection('loan_requests').orderBy('timestamp', 'desc').get();
+      const loans = [];
+      let totalLoanAmount = 0;
+
+      loansSnap.forEach(doc => {
+        const loan = doc.data();
+        loans.push({ id: doc.id, ...loan });
+        totalLoanAmount += parseFloat(loan.amount || 0);
+      });
+
+      loansList.innerHTML = '';
+      loans.forEach(loan => {
+        const li = document.createElement('li');
+        li.className = 'card';
+        li.innerHTML = `
+          <div><span class="label">Borrower:</span> ${loan.name || 'N/A'}</div>
+          <div><span class="label">Amount:</span> KES ${loan.amount.toLocaleString()}</div>
+          <div><span class="label">Purpose:</span> ${loan.purpose || ''}</div>
+          <div><span class="label">Months:</span> ${loan.months || ''}</div>
+          <div class="status ${loan.status}">Status: ${loan.status || 'N/A'}</div>
+          <div><span class="label">Requested On:</span> ${loan.timestamp?.toDate().toLocaleString() || 'N/A'}</div>
+        `;
+        loansList.appendChild(li);
+      });
+
+      totalLoans.textContent = `Total Loans: KES ${totalLoanAmount.toLocaleString()}`;
+
+    } catch (error) {
+      loansList.innerHTML = 'Error loading loans';
+      console.error(error);
+      showToast('Failed to load loans');
+    }
+  }
+
+  async function loadFines() {
+    finesList.innerHTML = 'Loading...';
+    totalFines.textContent = '';
+    try {
+      const finesSnap = await db.collection('fines').orderBy('timestamp', 'desc').get();
+      const fines = [];
+      let totalFinesAmount = 0;
+
+      finesSnap.forEach(doc => {
+        const fine = doc.data();
+        fines.push({ id: doc.id, ...fine });
+        totalFinesAmount += parseFloat(fine.amount || 0);
+      });
+
+      finesList.innerHTML = '';
+      fines.forEach(fine => {
+        const li = document.createElement('li');
+        li.className = 'card';
+        li.innerHTML = `
+          <div><span class="label">Member:</span> ${fine.name || 'N/A'}</div>
+          <div><span class="label">Amount:</span> KES ${fine.amount.toLocaleString()}</div>
+          <div><span class="label">Reason:</span> ${fine.reason || ''}</div>
+          <div><span class="label">Status:</span> ${fine.status || 'N/A'}</div>
+          <div><span class="label">Issued On:</span> ${fine.timestamp?.toDate().toLocaleString() || 'N/A'}</div>
+        `;
+        finesList.appendChild(li);
+      });
+
+      totalFines.textContent = `Total Fines: KES ${totalFinesAmount.toLocaleString()}`;
+
+    } catch (error) {
+      finesList.innerHTML = 'Error loading fines';
+      console.error(error);
+      showToast('Failed to load fines');
+    }
+  }
+</script>
+
+</body>
+</html>

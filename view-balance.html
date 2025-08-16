@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>View Balance - Family Chama</title>
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+  <!-- Firebase core -->
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-messaging-compat.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: 'Roboto', sans-serif;
+      background-color: #f3f6fb;
+      color: #333;
+    }
+
+    .navbar {
+      background-color: #004e1a;
+      padding: 1rem;
+      color: white;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .navbar h2 {
+      font-size: 20px;
+      margin: 0;
+    }
+
+    .container {
+      padding: 1.2rem;
+    }
+
+    .card {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+      padding: 1rem;
+      margin-bottom: 1rem;
+    }
+
+    .card h3 {
+      margin: 0;
+      font-size: 16px;
+      color: #004e1a;
+    }
+
+    .card p {
+      margin-top: 0.3rem;
+      font-size: 20px;
+      font-weight: bold;
+    }
+
+    .nav-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-around;
+      background: white;
+      border-top: 1px solid #ddd;
+      padding: 0.5rem 0;
+    }
+
+    .nav-bottom a {
+      text-align: center;
+      color: #555;
+      text-decoration: none;
+      font-size: 12px;
+    }
+
+    .nav-bottom i {
+      display: block;
+      font-size: 22px;
+      margin-bottom: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="navbar">
+    <h2>My Balance</h2>
+    <span class="material-icons">account_circle</span>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <h3>Total Contributions</h3>
+      <p id="contributionTotal">KES 0</p>
+    </div>
+
+    <div class="card">
+      <h3>Total Loans Taken</h3>
+      <p id="loanTotal">KES 0</p>
+    </div>
+
+    <div class="card">
+      <h3>Total Loan Repayments</h3>
+      <p id="repaymentTotal">KES 0</p>
+    </div>
+  </div>
+
+  <div class="nav-bottom">
+    <a href="dashboard.html">
+      <i class="material-icons">dashboard</i>Home
+    </a>
+    <a href="loan-request.html">
+      <i class="material-icons">request_quote</i>Loans
+    </a>
+    <a href="view-balance.html">
+      <i class="material-icons">account_balance_wallet</i>Balance
+    </a>
+    <a href="index.html">
+      <i class="material-icons">logout</i>Logout
+    </a>
+  </div>
+
+  <!-- Firebase SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-firestore-compat.js"></script>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCzRh_5_IhtpduiRh9hKiHKMyI7QzVML1g",
+  authDomain: "chama-96d8d.firebaseapp.com",
+  projectId: "chama-96d8d",
+  storageBucket: "chama-96d8d.firebasestorage.app",
+  messagingSenderId: "849028550491",
+  appId: "1:849028550491:web:8bfbd1d13bb62f6f13d47e"
+};
+
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const auth = firebase.auth();
+
+    firebase.auth().onAuthStateChanged(async (user) => {
+      if (!user) {
+        window.location.href = "index.html";
+        return;
+      }
+
+      const userId = user.uid;
+
+      // Load contributions
+      const contribSnap = await db.collection("contributions").where("userId", "==", userId).get();
+      let contribTotal = 0;
+      contribSnap.forEach(doc => {
+        contribTotal += parseFloat(doc.data().amount || 0);
+      });
+      document.getElementById("contributionTotal").innerText = `KES ${contribTotal.toLocaleString()}`;
+
+      // Load loans
+      const loanSnap = await db.collection("loan_requests").where("userId", "==", userId).get();
+      let loanTotal = 0;
+      loanSnap.forEach(doc => {
+        loanTotal += parseFloat(doc.data().amount || 0);
+      });
+      document.getElementById("loanTotal").innerText = `KES ${loanTotal.toLocaleString()}`;
+
+      // Load repayments
+      const repaySnap = await db.collection("loan_repayments").where("userId", "==", userId).get();
+      let repayTotal = 0;
+      repaySnap.forEach(doc => {
+        repayTotal += parseFloat(doc.data().amount || 0);
+      });
+      document.getElementById("repaymentTotal").innerText = `KES ${repayTotal.toLocaleString()}`;
+    });
+  </script>
+</body>
+</html>

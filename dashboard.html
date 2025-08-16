@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Family Chama</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons" rel="stylesheet"/>
+  <!-- Firebase core -->
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.24.0/firebase-messaging-compat.js"></script>
+<script src="firebase-messaging.js" type="module"></script>
+
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      box-sizing: border-box;
+    }
+    body {
+      background: #fff;
+      padding-bottom: 80px;
+    }
+    header {
+      background-color: #fff;
+      padding: 16px;
+      text-align: center;
+      font-size: 1.3em;
+      font-weight: 600;
+      border-bottom: 1px solid #ddd;
+    }
+    .greeting {
+      padding: 20px;
+      font-size: 1.2em;
+      font-weight: 500;
+    }
+    .summary-card {
+      background: #f8f8f8;
+      margin: 10px 20px;
+      padding: 16px;
+      border-radius: 12px;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.03);
+    }
+    .summary-title {
+      font-size: 0.9em;
+      color: #444;
+    }
+    .summary-amount {
+      font-size: 1.8em;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+    .action-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin: 20px;
+    }
+    .action-box {
+      background: #fefefe;
+      border-radius: 12px;
+      text-align: center;
+      padding: 20px 10px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.04);
+      font-size: 0.9em;
+      color: #333;
+    }
+    .action-box i {
+      font-size: 2em;
+      color: #4A2B18;
+      margin-bottom: 6px;
+    }
+    nav {
+      position: fixed;
+      bottom: 0;
+      width: 100%;
+      background: #fff;
+      border-top: 1px solid #ccc;
+      display: flex;
+      justify-content: space-around;
+      padding: 10px 0;
+    }
+    nav a {
+      text-decoration: none;
+      text-align: center;
+      font-size: 0.75em;
+      color: #333;
+    }
+    nav i {
+      font-size: 1.5em;
+      display: block;
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div style="display: flex; justify-content: space-between; align-items: center;">
+    <span style="font-weight: 600; font-size: 1.2em;">Dashboard</span>
+    <div style="position: relative; cursor: pointer; margin-right: 10px;">
+      <i class="material-icons" id="notifIcon">notifications</i>
+      <span id="notifBadge" style="
+        display: none;
+        position: absolute;
+        top: -4px;
+        right: -4px;
+        background: red;
+        color: white;
+        font-size: 10px;
+        padding: 2px 5px;
+        border-radius: 50%;
+      ">!</span>
+    </div>
+  </div>
+</header>
+
+
+  <div class="greeting">
+    <div id="greetingText">Welcome Back, Member</div>
+  </div>
+
+  <div class="summary-card">
+    <div class="summary-title">Total Contributions</div>
+    <div class="summary-amount" id="totalContributions">KES 0</div>
+  </div>
+
+   <div class="card">
+    <div class="card-title">Next Contribution Due</div>
+    <div class="card-value" id="nextDue">--</div>
+  </div>
+  </div>
+
+  <div class="action-grid">
+    <a href="contribution.html" class="action-box">
+      <i class="material-icons">savings</i>
+      <div>Make Contribution</div>
+    </a>
+    <a href="loan-request.html" class="action-box">
+      <i class="material-icons">request_quote</i>
+      <div>Request Loan</div>
+    </a>
+    <a href="view-balance.html" class="action-box">
+      <i class="material-icons">account_balance_wallet</i>
+      <div>View Balance</div>
+    </a>
+    <a href="loan-request.html#repay" class="action-box">
+      <i class="material-icons">payments</i>
+      <div>Loan Repayment</div>
+    </a>
+  </div>
+
+  <nav>
+    <a href="dashboard.html">
+      <i class="material-icons">home</i>
+      Home
+    </a>
+    <a href="contribution.html">
+      <i class="material-icons">attach_money</i>
+      Contributions
+    </a>
+    <a href="loan-request.html">
+      <i class="material-icons">description</i>
+      Loans
+    </a>
+    <a href="fines.html">
+      <i class="material-icons">gavel</i>
+      Fines
+    </a>
+    <a href="admin.html" id="adminTab" style="display: none;">
+      <i class="material-icons">admin_panel_settings</i>
+      Admin
+    </a>
+  </nav>
+
+  <!-- Firebase App (the core Firebase SDK) -->
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.6.10/firebase-firestore-compat.js"></script>
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyCzRh_5_IhtpduiRh9hKiHKMyI7QzVML1g",
+  authDomain: "chama-96d8d.firebaseapp.com",
+  projectId: "chama-96d8d",
+  storageBucket: "chama-96d8d.firebasestorage.app",
+  messagingSenderId: "849028550491",
+  appId: "1:849028550491:web:8bfbd1d13bb62f6f13d47e"
+};
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.firestore();
+      
+
+    auth.onAuthStateChanged(user => {
+      if (user) {
+        const uid = user.uid;
+        db.collection('users').doc(uid).get().then(doc => {
+          const data = doc.data();
+          const firstName = data.firstName || 'Member';
+          const role = data.role;
+          document.getElementById('greetingText').textContent = `Hello 👋 , ${firstName}`;
+          if (role === 'admin') {
+            document.getElementById('adminTab').style.display = 'block';
+          }
+          // Check for user-specific notifications
+db.collection('notifications')
+  .where('userId', '==', user.uid)
+  .where('read', '==', false)
+  .get()
+  .then(snapshot => {
+    if (!snapshot.empty) {
+      document.getElementById('notifBadge').style.display = 'block';
+    }
+  });
+
+
+          // Fetch total contributions
+          db.collection('contributions')
+            .where('userId', '==', uid)
+            .get()
+            .then(snapshot => {
+              let total = 0;
+              snapshot.forEach(doc => {
+                total += parseFloat(doc.data().amount || 0);
+              });
+              document.getElementById('totalContributions').textContent = `KES ${total}`;
+            });
+        });
+      } else {
+        window.location.href = "contributions.html";
+      }
+       db.collection('settings').doc('config').onSnapshot(doc => {
+      const data = doc.data();
+      if (data && data.nextContributionDate) {
+        document.getElementById('nextDue').innerText = data.nextContributionDate;
+      }
+    })});
+    document.getElementById("enableNotificationsBtn").addEventListener("click", async () => {
+  try {
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      const token = await messaging.getToken({ vapidKey: "YOUR_VAPID_KEY" });
+      console.log("FCM Token:", token);
+      // Send this token to your backend to send notifications
+    } else {
+      alert("Notifications blocked.");
+    }
+  } catch (err) {
+    console.error("Error getting token", err);
+  }
+});
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/firebase-messaging-sw.js')
+    .then((registration) => {
+      console.log('Service Worker registered:', registration);
+      messaging.useServiceWorker(registration);
+    })
+    .catch(err => console.error('Service Worker error:', err));
+}
+
+  </script>
+</body>
+</html>
